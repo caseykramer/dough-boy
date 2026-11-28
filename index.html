@@ -1,0 +1,512 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dough Book</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* Layout: one 720px column. Home is a list of recipes; a recipe opens as a scale view (servings, weight, ingredient table) with an edit mode. */
+:root{
+  --bg:#f2f4f0;
+  --surface:#ffffff;
+  --ink:#17201b;
+  --muted:#5b685f;
+  --line:#d6ddd5;
+  --accent:#2b6a4c;
+  --accent-ink:#ffffff;
+  --accent-soft:#e0eee5;
+  --warn:#a3372b;
+  --font-display:'Bricolage Grotesque',system-ui,-apple-system,'Segoe UI',sans-serif;
+  --font-body:'IBM Plex Sans',system-ui,-apple-system,'Segoe UI',sans-serif;
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --bg:#121815; --surface:#1b231f; --ink:#e8eee9; --muted:#9bab9f; --line:#2f3b34;
+    --accent:#6cc79a; --accent-ink:#0d1a13; --accent-soft:#22362b; --warn:#ef8e80;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#121815; --surface:#1b231f; --ink:#e8eee9; --muted:#9bab9f; --line:#2f3b34;
+  --accent:#6cc79a; --accent-ink:#0d1a13; --accent-soft:#22362b; --warn:#ef8e80;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font-family:var(--font-body);font-size:16px;line-height:1.45;-webkit-text-size-adjust:100%}
+#app{max-width:720px;margin:0 auto;padding:16px 16px 64px}
+h1,h2{font-family:var(--font-display);text-wrap:balance;margin:0;line-height:1.15}
+h1{font-size:1.9rem;font-weight:700;letter-spacing:-.01em}
+h2{font-size:1.1rem;font-weight:600}
+p{margin:0}
+.muted{color:var(--muted)}
+.small{font-size:.875rem}
+button{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+.top{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:16px}
+.btn{min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--surface);font-weight:500}
+.btn:hover{border-color:var(--accent)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.btn.danger{color:var(--warn);border-color:var(--warn);background:transparent}
+.btn.ghost{background:transparent;border-color:transparent;padding:0 8px;margin-left:-8px;color:var(--accent);max-width:70%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.btn.sq{width:44px;padding:0;font-size:1.25rem;line-height:1}
+.linkbtn{background:none;border:0;padding:0;color:var(--accent);text-decoration:underline;font-size:inherit;min-height:32px}
+
+.head{display:flex;flex-direction:column;gap:6px;margin:8px 0 20px}
+.note{background:var(--accent-soft);border-radius:8px;padding:8px 12px;font-size:.9rem;margin-bottom:12px}
+.warnbar{border:1px solid var(--warn);color:var(--warn);border-radius:8px;padding:8px 12px;font-size:.9rem;margin-bottom:12px}
+
+.list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.rcard{width:100%;text-align:left;display:flex;flex-direction:column;gap:2px;padding:14px 16px;border:1px solid var(--line);border-radius:12px;background:var(--surface)}
+.rcard:hover{border-color:var(--accent)}
+.rname{font-weight:600;font-size:1.05rem}
+.rmeta{color:var(--muted);font-size:.9rem;font-variant-numeric:tabular-nums}
+.actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:14px}
+.scale{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media (max-width:420px){.scale{grid-template-columns:1fr}}
+.field{display:flex;flex-direction:column;gap:4px;min-width:0}
+.lbl{font-size:.8rem;color:var(--muted);font-weight:500;letter-spacing:.02em}
+.in{display:flex;align-items:center;border:1px solid var(--line);border-radius:8px;background:var(--bg);min-width:0}
+.in:focus-within{outline:2px solid var(--accent);outline-offset:1px}
+.in input{border:0;background:transparent;color:inherit;font:inherit;font-size:1rem;min-width:0;flex:1;padding:10px;min-height:44px;outline:none;font-variant-numeric:tabular-nums;width:100%}
+.in i{font-style:normal;color:var(--muted);padding-right:10px}
+.stepper{display:flex;gap:6px}
+.stepper .in{flex:1}
+.ctl{border:1px solid var(--line);border-radius:8px;background:var(--bg);color:inherit;font:inherit;font-size:1rem;padding:10px;min-height:44px;min-width:0;width:100%}
+.ctl:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.scalefoot{margin-top:10px;display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center}
+
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin:12px 0 20px}
+.tile{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:10px 14px;display:flex;flex-direction:column;gap:2px}
+.tile strong{font-family:var(--font-display);font-size:1.35rem;font-variant-numeric:tabular-nums}
+.tile.main{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.tile.main .lbl{color:inherit;opacity:.85}
+
+.tablewrap{background:var(--surface);border:1px solid var(--line);border-radius:12px;overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+th,td{padding:12px 14px;text-align:left;vertical-align:top;border-bottom:1px solid var(--line)}
+th{font-size:.8rem;color:var(--muted);font-weight:500;letter-spacing:.02em;white-space:nowrap}
+tbody tr:last-child td{border-bottom:0}
+.num{text-align:right;white-space:nowrap}
+td.num{font-size:1.05rem}
+tfoot td{border-top:2px solid var(--line);border-bottom:0;font-weight:600}
+.reflink{background:none;border:0;padding:0;color:var(--accent);font-weight:600;text-align:left;text-decoration:underline;text-underline-offset:3px}
+.sub{color:var(--muted);font-size:.85rem;margin-top:2px}
+
+.ing{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:10px}
+.ing-top{display:grid;grid-template-columns:minmax(6.5rem,8rem) minmax(0,1fr) 44px;gap:8px}
+.ing-nums{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.stack{display:flex;flex-direction:column;gap:8px}
+.addrow{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.sectionhead{display:flex;justify-content:space-between;align-items:baseline;margin:20px 0 8px}
+details{margin-top:32px;border-top:1px solid var(--line);padding-top:12px}
+summary{cursor:pointer;font-weight:600;min-height:32px}
+textarea{width:100%;min-height:120px;margin-top:10px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:inherit;font:.8rem/1.4 ui-monospace,SFMono-Regular,Menlo,monospace;padding:10px}
+@media (prefers-reduced-motion:no-preference){.btn,.rcard{transition:border-color .12s}}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+/*LOGIC-START*/
+const TYPES=[['flour','Flour'],['liquid','Liquid'],['other','Other'],['ref','Pre-ferment']];
+let recipes=[];
+
+function uid(){return Math.random().toString(36).slice(2,9)+Date.now().toString(36).slice(-4)}
+function byId(id){return recipes.find(r=>r.id===id)}
+function num(v){const n=parseFloat(String(v).replace(',','.'));return isFinite(n)&&n>=0?n:0}
+function servingsOf(r){return r.servings>0?r.servings:1}
+function baseTotal(r){return r.ingredients.reduce((s,i)=>s+(+i.grams||0),0)}
+
+/* Totals for a recipe scaled by k. Pre-ferments count their own flour and liquid. */
+function analyze(r,k,depth){
+  depth=depth||0;
+  let flour=0,liquid=0,total=0,prefFlour=0;
+  for(const ing of r.ingredients){
+    const g=(+ing.grams||0)*k; total+=g;
+    if(ing.type==='flour') flour+=g;
+    else if(ing.type==='liquid') liquid+=g;
+    else if(ing.type==='ref'){
+      const c=byId(ing.ref), ct=c?baseTotal(c):0;
+      if(c&&ct>0&&depth<8){
+        const a=analyze(c,g/ct,depth+1);
+        flour+=a.flour; liquid+=a.liquid; prefFlour+=a.flour;
+      }
+    }
+  }
+  return {flour,liquid,total,prefFlour,hydration:flour>0?liquid/flour*100:null};
+}
+/* Share of an ingredient's weight that is flour (1 for flour, 0 for most others, fractional for pre-ferments). */
+function fracFlour(ing){
+  if(ing.type==='flour') return 1;
+  if(ing.type!=='ref') return 0;
+  const c=byId(ing.ref); if(!c) return 0;
+  const a=analyze(c,1); return a.total>0?a.flour/a.total:0;
+}
+function ingName(ing){
+  if(ing.type==='ref'){const c=byId(ing.ref);return c?(c.name||'Untitled'):((ing.name||'Pre-ferment')+' (recipe deleted)')}
+  return ing.name||'Unnamed';
+}
+/* Set grams so that this ingredient is p% of total flour. */
+function setFromPct(r,idx,p){
+  const ing=r.ingredients[idx], c=fracFlour(ing);
+  const a=analyze(r,1);
+  const F0=a.flour-c*(+ing.grams||0);
+  const denom=100-p*c;
+  if(F0<=0||denom<=0) return false;
+  const g=p*F0/denom;
+  if(!isFinite(g)||g<0) return false;
+  ing.grams=g; return true;
+}
+function contains(r,targetId,depth){
+  if(depth>8) return false;
+  return r.ingredients.some(i=>{
+    if(i.type!=='ref') return false;
+    if(i.ref===targetId) return true;
+    const c=byId(i.ref); return c?contains(c,targetId,depth+1):false;
+  });
+}
+function refOptions(r){return recipes.filter(c=>c.id!==r.id&&!contains(c,r.id,0))}
+
+function fmtN(n,d){return new Intl.NumberFormat('en-GB',{maximumFractionDigits:d}).format(n)}
+function fmtG(n){const a=Math.abs(n);return fmtN(n,a>=100?0:a>=10?1:2)}
+function fmtP(n){return fmtN(n,Math.abs(n)>=10?1:2)}
+function plain(n,d){return String(+(+n).toFixed(d))}
+function plural(n,w){return fmtN(n,2)+' '+w+(n===1?'':'s')}
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+
+function sanitize(x){
+  if(!x||typeof x!=='object') return null;
+  const ings=Array.isArray(x.ingredients)?x.ingredients:[];
+  return {
+    id:typeof x.id==='string'&&x.id?x.id:uid(),
+    name:String(x.name||'').slice(0,120),
+    servings:+x.servings>0?+x.servings:1,
+    ingredients:ings.map(i=>{
+      i=i||{}; const g=+i.grams;
+      const type=['flour','liquid','other','ref'].includes(i.type)?i.type:'other';
+      return {id:uid(),name:String(i.name||'').slice(0,120),type,grams:isFinite(g)&&g>=0?g:0,ref:type==='ref'&&typeof i.ref==='string'?i.ref:null};
+    })
+  };
+}
+function seed(){return [
+  {id:'ex-biga',name:'Biga (example)',servings:1,ingredients:[
+    {id:'a1',name:'Flour',type:'flour',grams:500,ref:null},
+    {id:'a2',name:'Water',type:'liquid',grams:225,ref:null},
+    {id:'a3',name:'Dry yeast',type:'other',grams:1,ref:null}]},
+  {id:'ex-pizza',name:'Pizza dough with biga (example)',servings:4,ingredients:[
+    {id:'b1',name:'',type:'ref',grams:400,ref:'ex-biga'},
+    {id:'b2',name:'Flour',type:'flour',grams:600,ref:null},
+    {id:'b3',name:'Water',type:'liquid',grams:430,ref:null},
+    {id:'b4',name:'Salt',type:'other',grams:25,ref:null},
+    {id:'b5',name:'Olive oil',type:'other',grams:20,ref:null},
+    {id:'b6',name:'Dry yeast',type:'other',grams:1,ref:null}]}
+];}
+/*LOGIC-END*/
+
+const KEY='doughbook.v1';
+let storageOK=true;
+const ui={trail:[]};
+
+function save(){
+  try{localStorage.setItem(KEY,JSON.stringify({v:1,recipes}))}
+  catch(_){storageOK=false;const n=document.getElementById('storageNote');if(n)n.hidden=false}
+}
+function load(){
+  let raw=null;
+  try{raw=localStorage.getItem(KEY)}catch(_){storageOK=false}
+  if(raw){
+    try{const d=JSON.parse(raw);recipes=(d.recipes||[]).map(r=>{const s=sanitize(r);if(s&&r.ingredients){s.ingredients.forEach((ing,i)=>{if(r.ingredients[i]&&r.ingredients[i].id)ing.id=r.ingredients[i].id})}return s}).filter(Boolean);return}catch(_){}
+  }
+  recipes=seed();
+  if(storageOK) save();
+}
+const cur=()=>ui.trail[ui.trail.length-1];
+
+/* ---------- views ---------- */
+function renderHome(){
+  const items=recipes.map(r=>{
+    const a=analyze(r,1);
+    const bits=[plural(r.servings,'serving'),fmtG(a.total)+' g'];
+    if(a.hydration!=null) bits.push(fmtP(a.hydration)+'% hydration');
+    return `<li><button class="rcard" data-act="open" data-id="${esc(r.id)}"><span class="rname">${esc(r.name||'Untitled')}</span><span class="rmeta">${bits.join(' · ')}</span></button></li>`;
+  }).join('');
+  return `
+  <div class="head"><h1>Dough Book</h1><p class="muted">Pick a recipe to scale it by servings or total weight.</p></div>
+  <p class="warnbar" id="storageNote" ${storageOK?'hidden':''}>This browser is not keeping data between visits, so changes will be lost when you close the page.</p>
+  ${recipes.length?`<ul class="list">${items}</ul>`:`<p class="panel muted">No recipes yet. Add one to get started.</p>`}
+  <div class="actions"><button class="btn primary" data-act="new">New recipe</button></div>
+  <details>
+    <summary>Move recipes between devices</summary>
+    <p class="muted small" style="margin-top:8px">Recipes are saved in this browser only. To use them on another device, show them as text here, copy, then paste into the same box on the other device and choose Import.</p>
+    <textarea id="xfer" aria-label="Recipe data" spellcheck="false" placeholder="Recipe data appears here, or paste it here to import."></textarea>
+    <div class="actions" style="margin-top:8px">
+      <button class="btn" data-act="export">Show my recipes as text</button>
+      <button class="btn" data-act="copy">Copy</button>
+      <button class="btn" data-act="import">Import from text</button>
+    </div>
+    <p class="small muted" id="xferMsg" role="status" style="margin-top:8px"></p>
+  </details>`;
+}
+
+function rowsHTML(r,k,a){
+  return r.ingredients.map((ing,i)=>{
+    const g=(+ing.grams||0)*k;
+    const pct=a.flour>0?fmtP(g/a.flour*100):'–';
+    let name,sub='';
+    const c=ing.type==='ref'?byId(ing.ref):null;
+    if(c){
+      const ct=baseTotal(c);
+      name=`<button class="reflink" data-act="open-ref" data-i="${i}">${esc(c.name||'Untitled')} ›</button>`;
+      if(ct>0){const kc=g/ct;sub=`<div class="sub">${c.ingredients.map(ci=>esc(ingName(ci))+' '+fmtG((+ci.grams||0)*kc)).join(' · ')}</div>`}
+    } else name=esc(ingName(ing));
+    return `<tr><td>${name}${sub}</td><td class="num">${fmtG(g)}</td><td class="num">${pct}</td></tr>`;
+  }).join('');
+}
+function footHTML(a){
+  return `<tr><td>Total</td><td class="num">${fmtG(a.total)}</td><td class="num">${a.flour>0?fmtP(a.total/a.flour*100):'–'}</td></tr>`;
+}
+function statsHTML(a){
+  const t=(cls,l,v)=>`<div class="tile ${cls}"><span class="lbl">${l}</span><strong>${v}</strong></div>`;
+  return t('main','Total hydration',a.hydration!=null?fmtP(a.hydration)+'%':'–')
+    +t('','Flour',fmtG(a.flour)+' g')
+    +t('','Liquid',fmtG(a.liquid)+' g')
+    +(a.prefFlour>0&&a.flour>0?t('','Pre-fermented flour',fmtP(a.prefFlour/a.flour*100)+'%'):'');
+}
+
+function renderScale(r,e){
+  const a=analyze(r,e.k), bt=baseTotal(r);
+  const back=e.from?'← '+esc(e.from):'← All recipes';
+  return `
+  <div class="top"><button class="btn ghost" data-act="back">${back}</button><button class="btn" data-act="edit">Edit</button></div>
+  <div class="head"><h1>${esc(r.name||'Untitled')}</h1></div>
+  <p class="note" id="fromNote" ${e.from&&e.note?'':'hidden'}>Scaled to the ${fmtG(e.fromGrams||0)} g used in ${esc(e.from||'')}.</p>
+  <section class="panel" aria-label="Scale this recipe">
+    <div class="scale">
+      <div class="field"><label class="lbl" for="sv">Servings</label>
+        <div class="stepper">
+          <button class="btn sq" data-act="srv-dec" aria-label="One fewer serving">−</button>
+          <span class="in"><input id="sv" inputmode="decimal" value="${plain(servingsOf(r)*e.k,2)}"></span>
+          <button class="btn sq" data-act="srv-inc" aria-label="One more serving">+</button>
+        </div></div>
+      <div class="field"><label class="lbl" for="wt">Total weight</label>
+        <span class="in"><input id="wt" inputmode="decimal" value="${plain(a.total,1)}" ${bt>0?'':'disabled'}><i>g</i></span></div>
+    </div>
+    <div class="scalefoot small muted"><span>Original: ${plural(servingsOf(r),'serving')}, ${fmtG(bt)} g</span><button class="linkbtn" data-act="reset-scale" id="resetBtn" ${Math.abs(e.k-1)<1e-9?'hidden':''}>Reset to original</button></div>
+  </section>
+  <div class="stats" id="stats">${statsHTML(a)}</div>
+  <div class="tablewrap"><table>
+    <thead><tr><th>Ingredient</th><th class="num">Grams</th><th class="num">Baker's %</th></tr></thead>
+    <tbody id="rows">${rowsHTML(r,e.k,a)}</tbody>
+    <tfoot id="foot">${footHTML(a)}</tfoot>
+  </table></div>
+  ${r.ingredients.length?'':'<p class="muted" style="margin-top:12px">This recipe has no ingredients yet. Choose Edit to add some.</p>'}`;
+}
+
+function ingEditHTML(r,ing,i,flour){
+  const opts=refOptions(r);
+  const typeSel=`<select class="ctl" id="t-${i}" data-f="type" data-i="${i}" aria-label="Type, ingredient ${i+1}">${TYPES.map(([v,l])=>`<option value="${v}"${ing.type===v?' selected':''}${v==='ref'&&!opts.length&&ing.type!=='ref'?' disabled':''}>${l}</option>`).join('')}</select>`;
+  let nameCtl;
+  if(ing.type==='ref'){
+    nameCtl=`<select class="ctl" id="n-${i}" data-f="ref" data-i="${i}" aria-label="Pre-ferment recipe">${byId(ing.ref)?'':'<option value="" selected>Choose a recipe</option>'}${opts.map(o=>`<option value="${esc(o.id)}"${o.id===ing.ref?' selected':''}>${esc(o.name||'Untitled')}</option>`).join('')}</select>`;
+  } else {
+    nameCtl=`<input class="ctl" id="n-${i}" data-f="name" data-i="${i}" value="${esc(ing.name)}" placeholder="Ingredient name" aria-label="Ingredient name">`;
+  }
+  const g=+ing.grams||0;
+  return `<div class="ing">
+    <div class="ing-top">${typeSel}${nameCtl}<button class="btn sq" data-act="del-ing" data-i="${i}" aria-label="Remove ingredient">×</button></div>
+    <div class="ing-nums">
+      <label class="field"><span class="lbl">Grams</span><span class="in"><input id="g-${i}" data-f="grams" data-i="${i}" inputmode="decimal" value="${plain(g,2)}"><i>g</i></span></label>
+      <label class="field"><span class="lbl">Baker's %</span><span class="in"><input id="p-${i}" data-f="pct" data-i="${i}" inputmode="decimal" value="${flour>0?plain(g/flour*100,2):''}"><i>%</i></span></label>
+    </div></div>`;
+}
+function summaryHTML(r){
+  const a=analyze(r,1);
+  return `<div class="tile main"><span class="lbl">Total hydration</span><strong>${a.hydration!=null?fmtP(a.hydration)+'%':'–'}</strong></div>
+    <div class="tile"><span class="lbl">Flour</span><strong>${fmtG(a.flour)} g</strong></div>
+    <div class="tile"><span class="lbl">Total weight</span><strong>${fmtG(a.total)} g</strong></div>`;
+}
+function renderEdit(r,e){
+  const a=analyze(r,1);
+  const usedIn=recipes.filter(o=>o.id!==r.id&&o.ingredients.some(i=>i.type==='ref'&&i.ref===r.id)).map(o=>o.name||'Untitled');
+  return `
+  <div class="top"><button class="btn ghost" data-act="done">← Back to recipe</button><button class="btn primary" data-act="done">Done</button></div>
+  <h2>Edit recipe</h2>
+  <div class="stack" style="margin-top:12px">
+    <div class="field"><label class="lbl" for="rname">Name</label><input class="ctl" id="rname" data-f="rname" value="${esc(r.name)}"></div>
+    <div class="field" style="max-width:12rem"><label class="lbl" for="rserv">Original recipe makes</label><span class="in"><input id="rserv" data-f="rserv" inputmode="decimal" value="${plain(servingsOf(r),2)}"><i>servings</i></span></div>
+  </div>
+  <div class="stats" id="editSummary">${summaryHTML(r)}</div>
+  <div class="sectionhead"><h2>Ingredients</h2><span class="small muted">Edit grams or baker's %, the other updates</span></div>
+  <div class="stack">${r.ingredients.map((ing,i)=>ingEditHTML(r,ing,i,a.flour)).join('')}</div>
+  <div class="addrow">
+    <button class="btn" data-act="add" data-type="flour">+ Flour</button>
+    <button class="btn" data-act="add" data-type="liquid">+ Liquid</button>
+    <button class="btn" data-act="add" data-type="other">+ Other</button>
+    <button class="btn" data-act="add" data-type="ref" ${refOptions(r).length?'':'disabled'}>+ Pre-ferment</button>
+  </div>
+  <p class="small muted" style="margin-top:8px">Baker's % is each ingredient's weight as a share of all flour, including flour inside pre-ferments. Mark liquids as Liquid so they count towards hydration.</p>
+  <details>
+    <summary>Recipe options</summary>
+    ${usedIn.length&&e.confirmDel?`<p class="small muted" style="margin-top:8px">Used in: ${usedIn.map(esc).join(', ')}. Those rows will stay as plain ingredients.</p>`:''}
+    <div class="actions"><button class="btn" data-act="dup">Duplicate recipe</button><button class="btn danger" data-act="del-rec">${e.confirmDel?'Tap again to delete':'Delete recipe'}</button></div>
+  </details>`;
+}
+
+function render(top){
+  const root=document.getElementById('app'), e=cur();
+  const r=e&&byId(e.id);
+  if(e&&!r) ui.trail=[];
+  root.innerHTML=!e||!r?renderHome():(e.edit?renderEdit(r,e):renderScale(r,e));
+  if(top) window.scrollTo(0,0);
+}
+function push(entry){ui.trail.push(entry);render(true)}
+
+/* ---------- live updates (no full re-render, so typing keeps focus) ---------- */
+function updateScaled(src){
+  const e=cur(), r=byId(e.id), a=analyze(r,e.k);
+  document.getElementById('rows').innerHTML=rowsHTML(r,e.k,a);
+  document.getElementById('foot').innerHTML=footHTML(a);
+  document.getElementById('stats').innerHTML=statsHTML(a);
+  if(src!=='sv') document.getElementById('sv').value=plain(servingsOf(r)*e.k,2);
+  if(src!=='wt') document.getElementById('wt').value=plain(a.total,1);
+  document.getElementById('resetBtn').hidden=Math.abs(e.k-1)<1e-9;
+  e.note=false; document.getElementById('fromNote').hidden=true;
+}
+function refreshDerived(active){
+  const r=byId(cur().id), a=analyze(r,1);
+  r.ingredients.forEach((ing,i)=>{
+    const g=document.getElementById('g-'+i), p=document.getElementById('p-'+i), v=+ing.grams||0;
+    if(g&&g!==active) g.value=plain(v,2);
+    if(p&&p!==active) p.value=a.flour>0?plain(v/a.flour*100,2):'';
+  });
+  document.getElementById('editSummary').innerHTML=summaryHTML(r);
+}
+
+/* ---------- events ---------- */
+const root=document.getElementById('app');
+
+root.addEventListener('input',ev=>{
+  const t=ev.target, e=cur();
+  if(!e) return;
+  const r=byId(e.id); if(!r) return;
+  if(!e.edit){
+    if(t.id!=='sv'&&t.id!=='wt') return;
+    const v=num(t.value); if(!(v>0)) return;
+    if(t.id==='sv') e.k=v/servingsOf(r);
+    else{const bt=baseTotal(r);if(bt>0)e.k=v/bt}
+    updateScaled(t.id); return;
+  }
+  const f=t.dataset.f; if(!f) return;
+  if(f==='rname'){r.name=t.value;save();return}
+  if(f==='rserv'){r.servings=num(t.value);save();return}
+  const i=+t.dataset.i, ing=r.ingredients[i]; if(!ing) return;
+  if(f==='name'){ing.name=t.value;save()}
+  else if(f==='grams'){ing.grams=num(t.value);save();refreshDerived(t)}
+  else if(f==='pct'){if(setFromPct(r,i,num(t.value))){save();refreshDerived(t)}}
+});
+root.addEventListener('change',ev=>{
+  const t=ev.target, e=cur(); if(!e||!e.edit) return;
+  const r=byId(e.id), f=t.dataset.f; if(!r||!f) return;
+  const i=+t.dataset.i, ing=r.ingredients[i];
+  if(f==='type'){
+    const c=ing.type==='ref'?byId(ing.ref):null;
+    if(ing.type==='ref'&&t.value!=='ref'&&c&&!ing.name) ing.name=c.name;
+    ing.type=t.value;
+    ing.ref=t.value==='ref'?(refOptions(r)[0]||{}).id||null:null;
+    save();render(false);
+  } else if(f==='ref'){ing.ref=t.value||null;save();render(false)}
+  else if(f==='grams'||f==='pct') refreshDerived(null);
+});
+
+root.addEventListener('click',ev=>{
+  const b=ev.target.closest('[data-act]'); if(!b) return;
+  const act=b.dataset.act, e=cur(), r=e&&byId(e.id);
+  switch(act){
+    case 'open': push({id:b.dataset.id,k:1}); break;
+    case 'new': {
+      const n={id:uid(),name:'New dough',servings:4,ingredients:[
+        {id:uid(),name:'Flour',type:'flour',grams:500,ref:null},
+        {id:uid(),name:'Water',type:'liquid',grams:325,ref:null},
+        {id:uid(),name:'Salt',type:'other',grams:10,ref:null},
+        {id:uid(),name:'Yeast',type:'other',grams:1,ref:null}]};
+      recipes.push(n);save();push({id:n.id,k:1,edit:true});break;
+    }
+    case 'back': ui.trail.pop();render(true);break;
+    case 'edit': e.edit=true;e.note=false;render(true);break;
+    case 'done': e.edit=false;e.confirmDel=false;render(true);break;
+    case 'srv-inc': case 'srv-dec': {
+      const cs=servingsOf(r)*e.k;
+      const next=act==='srv-inc'?Math.floor(cs+1e-9)+1:Math.ceil(cs-1e-9)-1;
+      if(next>0){e.k=next/servingsOf(r);updateScaled(null)}
+      break;
+    }
+    case 'reset-scale': e.k=1;updateScaled(null);break;
+    case 'open-ref': {
+      const ing=r.ingredients[+b.dataset.i], c=byId(ing.ref), ct=c?baseTotal(c):0;
+      if(!c) break;
+      const g=(+ing.grams||0)*e.k;
+      push({id:c.id,k:ct>0?g/ct:1,from:r.name||'Untitled',fromGrams:g,note:true});
+      break;
+    }
+    case 'add': {
+      const type=b.dataset.type;
+      r.ingredients.push({id:uid(),name:type==='flour'?'Flour':type==='liquid'?'Water':'',type,grams:0,ref:type==='ref'?(refOptions(r)[0]||{}).id||null:null});
+      save();render(false);
+      const el=document.getElementById('n-'+(r.ingredients.length-1));if(el)el.focus();
+      break;
+    }
+    case 'del-ing': r.ingredients.splice(+b.dataset.i,1);save();render(false);break;
+    case 'dup': {
+      const copy=JSON.parse(JSON.stringify(r));
+      copy.id=uid();copy.name=(r.name||'Untitled')+' copy';copy.ingredients.forEach(i=>i.id=uid());
+      recipes.push(copy);save();ui.trail[ui.trail.length-1]={id:copy.id,k:1,edit:true};render(true);break;
+    }
+    case 'del-rec': {
+      if(!e.confirmDel){e.confirmDel=true;render(false);const d=root.querySelector('details');if(d)d.open=true;break}
+      recipes=recipes.filter(x=>x.id!==r.id);
+      recipes.forEach(o=>o.ingredients.forEach(i=>{if(i.type==='ref'&&i.ref===r.id){i.type='other';i.ref=null;i.name=r.name||'Pre-ferment'}}));
+      save();ui.trail=[];render(true);break;
+    }
+    case 'export': {
+      const x=document.getElementById('xfer');
+      x.value=JSON.stringify({app:'dough-book',v:1,recipes},null,1);
+      x.focus();x.select();
+      document.getElementById('xferMsg').textContent='Copy this text, then paste it into Dough Book on your other device.';
+      break;
+    }
+    case 'copy': {
+      const x=document.getElementById('xfer'), m=document.getElementById('xferMsg');
+      if(!x.value) x.value=JSON.stringify({app:'dough-book',v:1,recipes},null,1);
+      x.focus();x.select();
+      const ok=()=>{m.textContent='Copied.'}, no=()=>{m.textContent='Could not copy automatically. The text is selected, so copy it by hand.'};
+      try{navigator.clipboard.writeText(x.value).then(ok,no)}catch(_){no()}
+      break;
+    }
+    case 'import': {
+      const x=document.getElementById('xfer'), m=document.getElementById('xferMsg');
+      let d;
+      try{d=JSON.parse(x.value)}catch(_){m.textContent='That text is not valid recipe data. Paste the full text you copied from Dough Book.';break}
+      const list=(Array.isArray(d)?d:d&&d.recipes)||[];
+      const clean=list.map(sanitize).filter(Boolean);
+      if(!clean.length){m.textContent='No recipes found in that text.';break}
+      clean.forEach(c=>{const ix=recipes.findIndex(r2=>r2.id===c.id);if(ix>=0)recipes[ix]=c;else recipes.push(c)});
+      save();render(true);
+      document.getElementById('xferMsg').textContent='';
+      break;
+    }
+  }
+});
+
+load();
+render(false);
+</script>
+</body>
+</html>
